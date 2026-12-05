@@ -45,7 +45,11 @@ class MessageController extends Controller
     public function show($id)
     {
         // Fetch a single message by ID
-        $message = Message::with(['sender', 'receiver'])->find($id);
+        $userId = JWTAuth::parseToken()->authenticate()->id;
+        $message = Message::with(['sender', 'receiver'])
+            ->where(function ($query) use ($userId) {
+                $query->where('sender_id', $userId)->orWhere('receiver_id', $userId);
+            })->find($id);
         if (!$message) {
             return response()->json([
                 'success' => false,
@@ -61,6 +65,9 @@ class MessageController extends Controller
 
     public function getMessagesByUser($userId)
     {
+        if ((string) JWTAuth::parseToken()->authenticate()->id !== (string) $userId) {
+            return response()->json(['success' => false, 'message' => 'No messages found for this user'], 404);
+        }
         // Fetch messages for a specific user
         $messages = Message::where('receiver_id', $userId)
             ->with(['sender'])
@@ -83,7 +90,7 @@ class MessageController extends Controller
     public function destroy($id)
     {
         // Find the message by ID
-        $message = Message::find($id);
+        $message = Message::where('sender_id', JWTAuth::parseToken()->authenticate()->id)->find($id);
         if (!$message) {
             return response()->json([
                 'success' => false,
